@@ -4,12 +4,7 @@ A 32-bit graphical operating system built from scratch, mimicking the aesthetic 
 
 ## Status note
 
-An earlier multi-window GUI rewrite caused a startup hang (CI's headless
-boot-only smoke test doesn't catch interactive bugs). It was reverted.
-Features are now added incrementally and in isolation: the nScript console
-was re-added on its own, and this round adds real window chrome
-(minimize/maximize/close) and resizing to the same confirmed-working
-single-window design, without reintroducing multiple simultaneous windows.
+A multi-window rewrite previously caused a startup hang, so the desktop retains one app window at a time. The native splash and current title-bar interactions (drag, minimize, maximize/restore, close, and taskbar restore) are implemented incrementally. CI's QEMU boot smoke test should still be followed by interactive testing.
 
 ## Roadmap
 
@@ -22,19 +17,18 @@ single-window design, without reintroducing multiple simultaneous windows.
 - Phase 6b: Ring 3, TSS, syscalls, flat-binary user program ✅
 - Phase 7: Userland Apps (login, notepad, snake, settings) ✅
 - nScript console, added in isolation on the stable single-window desktop ✅
-- **Window chrome (minimize/maximize/close) + resizing, single window** ✅ Current
-- Planned, in isolated steps: writable file manager (create/edit scripts), ATA disk driver + HDD install (self-tested write/readback, boot success unverified by me)
-- Multiple simultaneous windows — deliberately deferred pending more cautious design
+- Native framebuffer boot splash with nOS citrus mark
+- Movable, single-app window with minimize/maximize/restore/close controls
+- Planned: overlapping independent windows, persistent storage, broader drivers
 
-## Window chrome + resizing
+## Window controls
 
-The single window now has real title bar controls:
-- **-** minimize — hides the window; a "MINIMIZED" indicator appears in the taskbar, click it (or reopen the app from Start) to restore.
-- **O** maximize/restore — toggles between the normal size and a near-fullscreen size (small margin above the taskbar); remembers the pre-maximize position/size.
-- **X** close — unchanged from before.
-- **Resize grip** (bottom-right corner) — drag to resize the window (clamped to a sane minimum and to the screen bounds); disabled while maximized.
+- Drag the title bar to move the active app window.
+- **-** minimizes to the taskbar; click the app taskbar button to restore.
+- **O** maximizes/restores while remembering the prior position.
+- **X** closes the active app window.
 
-This deliberately stays within the single-window model (no window array, no z-order, no reordering) that's been stable since the Phase 8 revert — only the one window's position/size became mutable, plus one new resize-drag interaction. Snake's grid and Settings' layout don't reflow with the window size; Notepad and the Console do (their text area's visible height follows the window height).
+The desktop intentionally shows one app window at a time for now. Maximized app content retains its normal layout; multiple overlapping windows and resize behavior are not implemented.
 
 ## Apps
 
@@ -49,7 +43,7 @@ This deliberately stays within the single-window model (no window array, no z-or
 ```bash
 make run
 ```
-Log in with `nos`, open any app, then try the minimize/maximize/close buttons and drag the bottom-right corner to resize.
+Log in with `nos`, open an app, drag its title bar, and try the minimize/maximize/close buttons. The splash appears during startup before the login screen.
 
 ## Earlier phases
 
@@ -77,6 +71,7 @@ pmm.c                      Physical memory manager (bitmap frame allocator)
 heap.c                     Kernel heap (kmalloc/kfree)
 gfx.c                      Double-buffered drawing primitives
 font.c                     5x7 bitmap font (uppercase only)
+splash.c                    Native framebuffer boot splash screen
 compositor.c               Task-loop wrapper around the window manager
 desktop.c                  Window manager (chrome, resize) + Login/Notepad/Snake/Settings/Console apps
 nscript.c                  Small original Lua-inspired scripting interpreter

@@ -33,10 +33,11 @@
 #include "nscript.h"
 
 #define TASKBAR_HEIGHT 40
-#define WIN_X 200
-#define WIN_Y 120
 #define WIN_W 440
 #define WIN_H 320
+#define TITLE_H 24
+#define MIN_WIN_W 260
+#define MIN_WIN_H 180
 
 typedef enum { STATE_LOGIN, STATE_DESKTOP } app_state_t;
 typedef enum { APP_NONE, APP_NOTEPAD, APP_SNAKE, APP_SETTINGS, APP_CONSOLE } active_app_t;
@@ -44,6 +45,11 @@ typedef enum { APP_NONE, APP_NOTEPAD, APP_SNAKE, APP_SETTINGS, APP_CONSOLE } act
 static app_state_t app_state = STATE_LOGIN;
 static active_app_t active_app = APP_NONE;
 static int start_menu_open = 0;
+static int win_x = 200, win_y = 120;
+static int win_w = WIN_W, win_h = WIN_H;
+static int saved_win_x = 200, saved_win_y = 120;
+static int maximized = 0, minimized = 0, dragging = 0;
+static int drag_offset_x = 0, drag_offset_y = 0;
 static uint8_t prev_mouse_buttons = 0;
 static uint32_t desktop_bg_color = 0x00A2ED;
 
@@ -343,6 +349,7 @@ static void console_setbg_cb(int idx) {
 // Single-window model: "launching" an app just switches the one visible
 // window's content, same as clicking a Start menu item.
 static void console_launch_cb(const char *name) {
+    minimized = 0;
     if (str_eq(name, "notepad")) active_app = APP_NOTEPAD;
     else if (str_eq(name, "snake")) { active_app = APP_SNAKE; snake_reset(); }
     else if (str_eq(name, "settings")) active_app = APP_SETTINGS;
@@ -389,6 +396,10 @@ void desktop_init(void) {
     app_state = STATE_LOGIN;
     active_app = APP_NONE;
     start_menu_open = 0;
+    win_x = 200; win_y = 120;
+    win_w = WIN_W; win_h = WIN_H;
+    saved_win_x = win_x; saved_win_y = win_y;
+    maximized = minimized = dragging = 0;
     password_len = 0;
     login_error = 0;
     notepad_len = 0;
@@ -416,6 +427,23 @@ void desktop_update_and_render(void) {
     int my = mouse_get_y();
     uint8_t buttons = mouse_get_buttons();
     int clicked = (buttons & 1) && !(prev_mouse_buttons & 1);
+
+    if (app_state == STATE_DESKTOP && active_app != APP_NONE && !minimized) {
+        if (clicked && point_in_rect(mx, my, win_x, win_y, win_w - 76, TITLE_H)) {
+            dragging = 1;
+            drag_offset_x = mx - win_x;
+            drag_offset_y = my - win_y;
+        }
+        if (dragging && (buttons & 1)) {
+            win_x = mx - drag_offset_x;
+            win_y = my - drag_offset_y;
+            if (win_x < 0) win_x = 0;
+            if (win_y < 0) win_y = 0;
+            if (win_x + win_w > (int)gfx_width()) win_x = (int)gfx_width() - win_w;
+            if (win_y + win_h > (int)gfx_height() - TASKBAR_HEIGHT) win_y = (int)gfx_height() - TASKBAR_HEIGHT - win_h;
+        }
+        if (!(buttons & 1)) dragging = 0;
+    }
     prev_mouse_buttons = buttons;
 
     if (app_state == STATE_LOGIN) {
@@ -430,31 +458,53 @@ void desktop_update_and_render(void) {
 
     gfx_clear(desktop_bg_color);
 
-    if (active_app != APP_NONE) {
-        gfx_fill_rect(WIN_X, WIN_Y, WIN_W, WIN_H, 0xF0F0F0);
-        gfx_fill_rect(WIN_X, WIN_Y, WIN_W, 24, 0x0057B8);
+    if (active_app != APP_NONE && !minimized) {
+        gfx_fill_rect(win_x, win_y, win_w, win_h, 0xF0F0F0);
+        gfx_fill_rect(win_x, win_y, win_w, TITLE_H, 0x0057B8);
 
         const char *title = "WINDOW";
         if (active_app == APP_NOTEPAD) title = "NOTEPAD";
         else if (active_app == APP_SNAKE) title = "SNAKE";
         else if (active_app == APP_SETTINGS) title = "SETTINGS";
         else if (active_app == APP_CONSOLE) title = "NSCRIPT CONSOLE";
-        gfx_draw_string(WIN_X + 8, WIN_Y + 8, title, 0xFFFFFF);
+        gfx_draw_string(win_x + 8, win_y + 8, title, 0xFFFFFF);
 
-        gfx_fill_rect(WIN_X + WIN_W - 24, WIN_Y, 24, 24, 0xE81123);
-        gfx_draw_string(WIN_X + WIN_W - 18, WIN_Y + 8, "X", 0xFFFFFF);
-        if (clicked && point_in_rect(mx, my, WIN_X + WIN_W - 24, WIN_Y, 24, 24)) {
+        gfx_fill_rect(win_x + win_w - 76, win_y, 24, TITLE_H, 0x4A78A8);
+        gfx_draw_string(win_x + win_w - 69, win_y + 8, "-", 0xFFFFFF);
+        gfx_fill_rect(win_x + win_w - 52, win_y, 24, TITLE_H, 0x4A78A8);
+        gfx_draw_string(win_x + win_w - 45, win_y + 8, "O", 0xFFFFFF);
+        gfx_fill_rect(win_x + win_w - 26, win_y, 26, TITLE_H, 0xE81123);
+        gfx_draw_string(win_x + win_w - 18, win_y + 8, "X", 0xFFFFFF);
+
+        if (clicked && point_in_rect(mx, my, win_x + win_w - 76, win_y, 24, TITLE_H)) {
+            minimized = 1;
+            dragging = 0;
+        } else if (clicked && point_in_rect(mx, my, win_x + win_w - 52, win_y, 24, TITLE_H)) {
+            if (!maximized) {
+                saved_win_x = win_x; saved_win_y = win_y;
+                win_x = 8; win_y = 8;
+                win_w = (int)gfx_width() - 16;
+                win_h = (int)gfx_height() - TASKBAR_HEIGHT - 16;
+                maximized = 1;
+            } else {
+                win_x = saved_win_x; win_y = saved_win_y;
+                win_w = WIN_W; win_h = WIN_H;
+                maximized = 0;
+            }
+        } else if (clicked && point_in_rect(mx, my, win_x + win_w - 26, win_y, 26, TITLE_H)) {
             active_app = APP_NONE;
+            minimized = maximized = dragging = 0;
+            win_w = WIN_W; win_h = WIN_H;
         }
 
         if (active_app == APP_NOTEPAD) {
-            notepad_render(WIN_X, WIN_Y);
+            notepad_render(win_x, win_y);
         } else if (active_app == APP_SNAKE) {
-            snake_render(WIN_X + 20, WIN_Y + 50);
+            snake_render(win_x + 20, win_y + 50);
         } else if (active_app == APP_SETTINGS) {
-            settings_render(WIN_X, WIN_Y, mx, my, clicked);
+            settings_render(win_x, win_y, mx, my, clicked);
         } else if (active_app == APP_CONSOLE) {
-            console_render(WIN_X, WIN_Y);
+            console_render(win_x, win_y);
         }
     }
 
@@ -465,6 +515,14 @@ void desktop_update_and_render(void) {
     gfx_fill_rect(0, bar_y, (int)w, TASKBAR_HEIGHT, 0x1F1F1F);
     gfx_fill_rect(4, bar_y + 4, 90, TASKBAR_HEIGHT - 8, 0x2D7D46);
     gfx_draw_string(16, bar_y + 14, "START", 0xFFFFFF);
+
+    if (active_app != APP_NONE) {
+        gfx_fill_rect(102, bar_y + 4, 116, TASKBAR_HEIGHT - 8, minimized ? 0x3A3A3A : 0x315A7D);
+        gfx_draw_string(110, bar_y + 14, minimized ? "RESTORE" : "APP WINDOW", 0xFFFFFF);
+        if (clicked && point_in_rect(mx, my, 102, bar_y + 4, 116, TASKBAR_HEIGHT - 8)) {
+            minimized = 0;
+        }
+    }
 
     if (clicked && point_in_rect(mx, my, 4, bar_y + 4, 90, TASKBAR_HEIGHT - 8)) {
         start_menu_open = !start_menu_open;
@@ -486,6 +544,7 @@ void desktop_update_and_render(void) {
 
             if (clicked && hover) {
                 active_app = apps[i];
+                minimized = 0;
                 start_menu_open = 0;
                 if (active_app == APP_SNAKE) snake_reset();
             }

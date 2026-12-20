@@ -14,6 +14,7 @@
 #include "pmm.h"
 #include "heap.h"
 #include "gfx.h"
+#include "splash.h"
 #include "compositor.h"
 #include "vfs.h"
 #include "pit.h"
@@ -142,6 +143,7 @@ void kernel_main(uint32_t magic, struct multiboot_info *mbi) {
 
     gfx_init(framebuffer, fb_width, fb_height);
     serial_write("[OK] GFX double buffer allocated\n");
+    splash_show();
 
     pit_install();
     serial_write("[OK] PIT handler registered on IRQ0\n");

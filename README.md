@@ -1,6 +1,6 @@
 # nOS Native
 
-A native, browser-free nOS based on the original 32-bit freestanding kernel from [lemonys-001/nOS](https://github.com/lemonys-001/nOS). The desktop is drawn directly into the VESA framebuffer by C kernel code; keyboard, mouse, timer, memory management, filesystem access, and app interaction are handled by the kernel. **There is no browser, HTML, JavaScript runtime, web server, or web-based shell in this project.**
+A native, browser-free nOS based on the original 32-bit freestanding kernel from [lemonys-001/nOS](https://github.com/lemonys-001/nOS). The desktop is drawn directly into the VESA framebuffer by C kernel code; keyboard, mouse, timer, memory management, filesystem access, and app interaction are handled by the kernel. It now includes a geometric nOS boot splash and movable app windows with minimize, maximize/restore, close, and taskbar restore controls. **There is no browser, HTML, JavaScript runtime, web server, or web-based shell in this project.**
 
 This repository intentionally starts from the upstream kernel's stable single-window design rather than copying its browser-based edition. It retains the Windows 7-inspired desktop and its built-in native apps: Notepad, Snake, Settings, and the nScript console. The original kernel sources and their design notes live in [`legacy/`](legacy/README.md).
 
@@ -41,4 +41,4 @@ Log in with `nos`. For serial diagnostics, use `make -C legacy run-serial`. For 
 3. Add persistent storage and a writable native filesystem before promising saved user documents.
 4. Grow native drivers and user-mode APIs incrementally; any future app should use nOS interfaces, not a web runtime.
 
-See [`legacy/README.md`](legacy/README.md) for the upstream kernel feature list, build details, and current desktop controls. The upstream repository also contains a separate browser-based product; that edition is deliberately not included here.
+Window controls: drag a title bar to move the app window; use `-` to minimize, `O` to maximize/restore, and `X` to close. The taskbar's app button restores a minimized window. The current desktop still displays one app window at a time; independent overlapping app windows are not implemented yet. See [`legacy/README.md`](legacy/README.md) for kernel details and build instructions. The upstream repository also contains a separate browser-based product; that edition is deliberately not included here.
