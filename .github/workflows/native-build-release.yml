@@ -28,7 +28,7 @@ jobs:
       - name: Upload ISO and kernel
         uses: actions/upload-artifact@v4
         with:
-          name: nos-native-${{ github.ref_name }}
+          name: nos-native-${{ github.run_number }}
           path: |
             legacy/nOS.iso
             legacy/nOS.bin

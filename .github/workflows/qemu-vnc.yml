@@ -22,7 +22,7 @@ jobs:
           set +e
           timeout 45s qemu-system-i386 \
             -cdrom legacy/nOS.iso -m 128M -vga std \
-            -display none -vnc 127.0.0.1:0 \
+            -display vnc=127.0.0.1:0 \
             -serial file:legacy/qemu-serial.log \
             -no-reboot -no-shutdown
           rc=$?
@@ -32,6 +32,7 @@ jobs:
             echo "QEMU exited unexpectedly with status $rc" >&2
             exit "$rc"
           fi
+          tail -n 80 legacy/qemu-serial.log || true
           grep -q '\[OK\] Starting preemptive scheduler' legacy/qemu-serial.log
           echo 'QEMU reached the native desktop scheduler.'
       - name: Upload boot log and ISO
