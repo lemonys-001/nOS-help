@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install build and QEMU tools
-        run: sudo apt-get update && sudo apt-get install -y build-essential gcc-multilib nasm xorriso grub-pc-bin python3 qemu-system-x86
+        run: sudo apt-get update && sudo apt-get install -y build-essential gcc-multilib nasm xorriso grub-pc-bin mtools python3 qemu-system-x86
       - name: Build native ISO
         run: make -C legacy clean all
       - name: Boot under QEMU with VNC enabled
