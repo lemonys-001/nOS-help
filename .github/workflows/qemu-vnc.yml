@@ -1,0 +1,46 @@
+name: QEMU VNC boot test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  boot:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build and QEMU tools
+        run: sudo apt-get update && sudo apt-get install -y build-essential gcc-multilib nasm xorriso grub-pc-bin python3 qemu-system-x86
+      - name: Build native ISO
+        run: make -C legacy clean all
+      - name: Boot under QEMU with VNC enabled
+        shell: bash
+        run: |
+          set +e
+          timeout 45s qemu-system-i386 \
+            -cdrom legacy/nOS.iso -m 128M -vga std \
+            -display none -vnc 127.0.0.1:0 \
+            -serial file:legacy/qemu-serial.log \
+            -no-reboot -no-shutdown
+          rc=$?
+          set -e
+          # timeout is expected: the interactive OS should remain running.
+          if [ "$rc" -ne 124 ] && [ "$rc" -ne 0 ]; then
+            echo "QEMU exited unexpectedly with status $rc" >&2
+            exit "$rc"
+          fi
+          grep -q '\[OK\] Starting preemptive scheduler' legacy/qemu-serial.log
+          echo 'QEMU reached the native desktop scheduler.'
+      - name: Upload boot log and ISO
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nos-qemu-vnc-${{ github.run_number }}
+          path: |
+            legacy/nOS.iso
+            legacy/qemu-serial.log
+          if-no-files-found: warn
+          retention-days: 7
